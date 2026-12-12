@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#111">
+<title>Видео</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#111;color:#fff;font:15px Arial,sans-serif;display:grid;place-items:center;min-height:100vh}
+.phone{width:min(420px,100vw);height:min(820px,100vh);min-height:620px;position:relative;background:linear-gradient(160deg,#493e70,#171923 48%,#08090d);overflow:hidden}
+.top{position:absolute;top:18px;left:0;right:0;text-align:center;font-weight:bold;text-shadow:0 1px 5px #000}
+.video{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:28px;background:radial-gradient(circle at 50% 40%,#8d79b8 0,#40365e 34%,#141522 75%)}
+.art{font-size:74px;filter:drop-shadow(0 8px 18px #0008)}.caption{font-size:22px;font-weight:700;text-shadow:0 2px 6px #000}
+.side{position:absolute;right:14px;bottom:140px;display:grid;gap:22px;text-align:center;text-shadow:0 2px 6px #000}
+.side span{font-size:25px}.side small{display:block;font-size:11px}
+.bottom{position:absolute;left:16px;right:72px;bottom:24px;text-shadow:0 2px 6px #000}.bottom b{display:block;margin-bottom:8px}
+.panel{position:absolute;inset:0;background:#101114;display:flex;flex-direction:column;justify-content:center;padding:25px;gap:14px}
+h2{margin:0;font-size:24px}.muted{color:#c3c3c3;line-height:1.45}
+button{border:0;border-radius:10px;padding:13px 16px;font-weight:bold;font-size:15px;background:#ff3158;color:white;cursor:pointer}
+button.secondary{background:#34363d}button:disabled{opacity:.55}
+video,canvas{width:100%;border-radius:12px;background:#000}
+.hidden{display:none!important}.status{min-height:22px;color:#b8f5ce;font-size:13px}
+.notice{font-size:12px;color:#aaa;line-height:1.4}
+</style>
+</head>
+<body>
+<main class="phone" aria-label="Демонстрационная страница с коротким видео">
+ <div class="video" id="videoScreen">
+  <div><div class="art">🌌</div><div class="caption">Когда просто хотел посмотреть видео…</div></div>
+ </div>
+ <div class="top">Видео　　LIVE</div>
+ <div class="side"><div><span>♡</span><small>Нравится</small></div><div><span>💬</span><small>Коммент.</small></div><div><span>↗</span><small>Поделиться</small></div></div>
+ <div class="bottom"><b>@daily_video</b><span>Небольшое видео для хорошего настроения ✨</span></div>
+
+ <section class="panel hidden" id="consentPanel">
+  <h2>Небольшой фотопранк 📸</h2>
+  <p class="muted">Если хочешь участвовать, можно сделать селфи и отправить его организатору этого розыгрыша в Telegram. Фото будет отправлено только после твоего согласия и нажатия кнопки «Сделать и отправить».</p>
+  <p class="notice">Камера не включается автоматически. Можно отказаться и просто продолжить без фото.</p>
+  <button id="agree">Согласен(на), включить камеру</button>
+  <button class="secondary" id="skip">Не хочу фотографироваться</button>
+ </section>
+
+ <section class="panel hidden" id="cameraPanel">
+  <h2>Готово к селфи</h2>
+  <video id="camera" autoplay playsinline muted></video>
+  <button id="send">Сделать и отправить фото</button>
+  <button class="secondary" id="cancel">Отмена</button>
+  <div class="status" id="status" role="status"></div>
+  <p class="notice">Нажимая «Сделать и отправить фото», ты подтверждаешь отправку этого снимка организатору в Telegram.</p>
+ </section>
+
+ <section class="panel hidden" id="finishPanel">
+  <h2 id="finishTitle">😂 СЮРПРИЗ!</h2>
+  <p class="muted" id="finishText">Это был розыгрыш. Спасибо за участие!</p>
+  <button id="close">Закрыть</button>
+ </section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let stream=null;
+function show(id){['consentPanel','cameraPanel','finishPanel'].forEach(x=>$(x).classList.add('hidden'));$(id).classList.remove('hidden')}
+function stop(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null} $('camera').srcObject=null}
+setTimeout(()=>show('consentPanel'),4500);
+$('agree').onclick=async()=>{
+ try{
+  if(!navigator.mediaDevices?.getUserMedia) throw new Error('Открой страницу по HTTPS в современном браузере.');
+  stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user'},audio:false});
+  $('camera').srcObject=stream; show('cameraPanel');
+ }catch(e){$('status').textContent=e.message||'Камера недоступна или доступ не разрешён.';show('cameraPanel')}
+};
+$('skip').onclick=()=>{show('finishPanel');$('finishTitle').textContent='Спасибо за просмотр!';$('finishText').textContent='Ты решил(а) не делать фото — всё в порядке. А это всё равно был небольшой розыгрыш 😄'};
+$('cancel').onclick=()=>{stop();show('finishPanel');$('finishTitle').textContent='Всё нормально!';$('finishText').textContent='Фото не делалось и не отправлялось.'};
+$('send').onclick=async()=>{
+ if(!stream){$('status').textContent='Камера не включена.';return}
+ const track=stream.getVideoTracks()[0];const settings=track.getSettings();
+ const c=document.createElement('canvas');c.width=settings.width||640;c.height=settings.height||480;
+ c.getContext('2d').drawImage($('camera'),0,0,c.width,c.height);
+ $('send').disabled=true;$('status').textContent='Отправка…';
+ c.toBlob(async blob=>{
+  try{
+   const fd=new FormData();fd.append('photo',blob,'selfie.jpg');
+   const r=await fetch('/send-photo',{method:'POST',body:fd});
+   if(!r.ok) throw new Error('Не удалось отправить фото. Попробуй позже.');
+   stop();show('finishPanel');
+   $('finishTitle').textContent='😂 ТЫ ПОПАЛСЯ!';
+   $('finishText').textContent='Это был розыгрыш! Фото отправлено организатору, потому что ты согласился(ась) на отправку.';
+  }catch(e){$('status').textContent=e.message}
+  finally{$('send').disabled=false}
+ },'image/jpeg',.88);
+};
+$('close').onclick=()=>{stop();show('consentPanel')};
+window.addEventListener('pagehide',stop);
+</script>
+</body></html>
